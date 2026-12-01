@@ -6,13 +6,13 @@ on:
   schedule:
     - cron: '0 0 * * *' # daily
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build py${{ matrix.python-version }} @ ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # HDF5 file locking hangs to_netcdf() on some CI filesystems
-    env:
-      HDF5_USE_FILE_LOCKING: "FALSE"
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +20,7 @@ jobs:
         os: ['windows-latest']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false # does not work with self-hosted testdata
       - name: Checkout test data
@@ -29,7 +29,7 @@ jobs:
           git submodule sync
           git submodule update
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
