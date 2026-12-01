@@ -15,7 +15,14 @@ Unreleased
   return the same generic output as ``read_eps_l1b(generic=True)`` and pass
   other products, format versions and ``generic=False`` on to it. Optional
   extra ``fast`` (zlib-ng).
-- Re-enable the Windows test run in CI,
+- Read ASCAT Level 1b EPS Native SZF files of format major version 11 with
+  the fast reader, which ``read_eps_l1b`` does not read. An MDR holds one line
+  of each of the six beams with 256 echoes, returned as six lines; echoes
+  without data are masked. The flags shared with format 12 keep its
+  categories and flagfield bits, the others count as nominal, and "f_land" is
+  0 or 1 from the F_LAND bit. sat_track_azi is scaled by 10^2 as in format 12,
+  not by the 10^4 of the format description, which the data contradict.
+- Re-enable the Windows test run in CI.
 - Fix a CI hang in which ``to_netcdf()`` blocked forever while acquiring
   xarray's netCDF write lock.
 - Close the netCDF handles cached by xarray before removing temporary
