@@ -2,8 +2,8 @@
 Changelog
 =========
 
-Unreleased
-==========
+Version 3.0.0
+=============
 
 - Add a fast reader for ASCAT Level 1b EPS Native SZF files of format major
   version 12 and 13 (``ascat.read_native.eps_szf_fast``): fixed MDR layouts
