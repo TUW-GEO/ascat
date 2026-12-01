@@ -7,7 +7,9 @@ Test the fast EPS native SZF reader against read_eps_l1b.
 
 The format 12 file is part of the test data. A format 13 file (e.g. the
 EUMETSAT reprocessed Metop-A release) is not; set ASCAT_SZF_FMV13_FILE to the
-path of one (.nat or .zip) to run the format 13 tests.
+path of one (.nat or .zip) to run the format 13 tests. Format 11, which
+read_eps_l1b does not read, is tested against the MDRs decoded with the XML
+template (read_eps) if ASCAT_SZF_FMV11_FILE is set to a .nat file.
 """
 
 import os
@@ -19,7 +21,11 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from ascat.read_native.eps_native import AscatL1bEpsFileGeneric, read_eps_l1b
+from ascat.read_native.eps_native import (
+    AscatL1bEpsFileGeneric,
+    read_eps,
+    read_eps_l1b,
+)
 from ascat.read_native.eps_szf_fast import (
     AscatL1bEpsSzfFileFast,
     NODES,
@@ -39,9 +45,11 @@ FMV12 = EPS_DIR / (
 SZR = EPS_DIR / (
     "ASCA_SZR_1B_M02_20100609013900Z_20100609032058Z_R_O_20130824233100Z.nat")
 FMV13 = os.environ.get("ASCAT_SZF_FMV13_FILE")
+FMV11 = os.environ.get("ASCAT_SZF_FMV11_FILE")
 
 FILES = [FMV12] + ([Path(FMV13)] if FMV13 else [])
 needs13 = pytest.mark.skipif(FMV13 is None, reason="ASCAT_SZF_FMV13_FILE not set")
+needs11 = pytest.mark.skipif(FMV11 is None, reason="ASCAT_SZF_FMV11_FILE not set")
 
 
 def assert_same_beam(a, b, beam):
@@ -159,3 +167,78 @@ def test_fmv13_lcr():
     assert s["lcr"].shape[1] == NODES
     with pytest.raises(KeyError):
         read_szf(FMV13, fields=("f_land",))
+
+
+@pytest.fixture(scope="module")
+def fmv11():
+    """Fast reader output and the MDRs decoded with the XML template."""
+    fields = ("time", "beam_number", "swath_indicator", "as_des_pass", "sig",
+              "inc", "azi", "lat", "lon", "flagfield", "f_usable", "f_land")
+    raw = read_eps(FMV11, full=True, scale_mdr=False).mdr
+    return read_szf(FMV11, fields=fields), raw
+
+
+def bits(a, *pos):
+    """OR of the given bits of a, each moved to bit 0."""
+    return np.bitwise_or.reduce([(a.astype(np.uint32) >> p) & 1 for p in pos])
+
+
+@needs11
+def test_fmv11_matches_template(fmv11):
+    s, raw = fmv11
+    n = raw.size * 6  # six beams per MDR
+    assert s["sig"].shape == (n, 256)
+    for f, name, lim in [("sig", "SIGMA0_FULL", 50), ("inc", "INC_ANGLE_FULL", 90),
+                         ("lat", "LATITUDE_FULL", 90)]:
+        r = raw[name].reshape(n, 256)
+        ref = (r / 1e6).astype(np.float32)
+        ref[(r == -(2**31)) | (np.abs(ref) > lim)] = np.nan
+        np.testing.assert_array_equal(s[f], ref, err_msg=f)
+    lon = s["lon"][~np.isnan(s["lon"])]
+    assert lon.min() >= -180  # noqa: PLR2004
+    assert lon.max() <= 180  # noqa: PLR2004
+    utc = raw["UTC_LOCALISATION"].reshape(n)
+    np.testing.assert_array_equal(
+        s["time"], np.datetime64("2000-01-01", "ms")
+        + utc["day"].astype("timedelta64[D]") + utc["ms"].astype("timedelta64[ms]"))
+    np.testing.assert_array_equal(s["beam_number"], raw["BEAM_NUMBER"].reshape(n))
+    # sat_track_azi < 270 (scaled by 10^2, as format 12), which is the inverse
+    # of the file's pass flag except at the turning points, as in format 12
+    sta = raw["SAT_TRACK_AZI"].reshape(n) / 100
+    np.testing.assert_array_equal(s["as_des_pass"], sta < 270)  # noqa: PLR2004
+    agree = s["as_des_pass"] == 1 - raw["AS_DES_PASS"].reshape(n)
+    assert agree.mean() > 0.999  # noqa: PLR2004
+
+
+@needs11
+def test_fmv11_flags(fmv11):
+    s, raw = fmv11
+    n = raw.size * 6
+    line = {k: raw[f"FLAGFIELD_{k}"].reshape(n)[:, None]
+            for k in ("SIN", "RF", "PL", "GEN1")}
+    gen2 = raw["FLAGFIELD_GEN2"].reshape(n, 256)
+    amber = bits(line["SIN"], 4) | bits(line["RF"], 0, 3) | bits(gen2, 0)
+    red = bits(line["RF"], 1, 4) | bits(line["PL"], 0, 1, 2, 3) | bits(line["GEN1"], 1)
+    np.testing.assert_array_equal(
+        s["f_usable"], np.broadcast_to(np.where(red, 2, amber), (n, 256)))
+    np.testing.assert_array_equal(s["f_land"], bits(gen2, 1).astype(np.float32))
+    np.testing.assert_array_equal(s["flagfield"] >> 16 & 1, bits(gen2, 1))
+
+
+@needs11
+def test_fmv11_generic_and_zip(fmv11, tmp_path):
+    s, _ = fmv11
+    data, meta = read_eps_l1b_szf(FMV11)
+    assert meta["format_major_version"] == 11  # noqa: PLR2004
+    lf = data["lf-vv"]
+    assert "f_land" in lf.dtype.names
+    sel = s["beam_number"] == 1
+    np.testing.assert_array_equal(np.ma.getmaskarray(lf["sig"]),
+                                  np.isnan(s["sig"][sel]).ravel())
+    src = Path(FMV11)
+    z = tmp_path / (src.stem + ".zip")
+    with zipfile.ZipFile(z, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(src, src.name)
+    sz = read_szf(z, fields=tuple(s.data))
+    for k in s.data:
+        np.testing.assert_array_equal(s[k], sz[k], err_msg=k)

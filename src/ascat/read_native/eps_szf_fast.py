@@ -5,9 +5,10 @@
 """
 Fast reader for ASCAT Level 1b SZF (full resolution) EPS native files.
 
-The MDR layout of each supported format major version (12 and 13) is written
-out below (offsets, types and scale factors from the EPS format descriptions
-eps_ascatl1bszf_9.0.xml and eps_ascatl1bszf_13.1.xml in
+The MDR layout of each supported format major version (11, 12 and 13) is
+written out below (offsets, types and scale factors from the EPS format
+descriptions eps_ascatl1bszf_7.0.xml, eps_ascatl1bszf_9.0.xml and
+eps_ascatl1bszf_13.1.xml in
 ``ascat/read_native/formats``), so no XML template is parsed. All MDRs are
 viewed with one structured numpy dtype that holds only the requested fields;
 16-bit fields are scaled with precomputed 65 536-entry tables, 32-bit fields in
@@ -20,7 +21,8 @@ Two interfaces:
 :func:`read_szf`
     Data per line, node fields of shape (lines, 192), NaN for fill and
     out-of-range values (:class:`Szf`). The fastest way to read many files
-    (:func:`read_many`).
+    (:func:`read_many`). A format 11 MDR holds one line of each of the six
+    beams with 256 echoes; it is returned as six lines of shape (256,).
 
 :func:`read_eps_l1b_szf`
     The generic output of :func:`ascat.read_native.eps_native.read_eps_l1b`
@@ -39,6 +41,11 @@ flagfield as ascat gen_flagfield).
 Differences to read_eps_l1b: dummy MDRs (data gaps) are left out; under the
 mask, the data of the generic output hold NaN (float fields) or the fill value
 rather than the out-of-range value of the file.
+
+Format 11, which read_eps_l1b does not read: the flags it shares with format 12
+(by name) have the format 12 categories and flagfield bits, its other flags
+(CAT_11) count as nominal; f_land is 0 / 1 from the F_LAND bit; the echoes
+without data (fill values) are masked.
 """
 
 from collections import OrderedDict, deque
@@ -55,39 +62,65 @@ from ascat.read_native import eps_records as eps
 from ascat.read_native.eps_native import AscatL1bEpsFile, read_eps_l1b
 from ascat.utils import mask_dtype_nans, netcdf_attrs
 
-NODES = 192
+NODES = 192  # nodes per line of formats 12 and 13 (format 11: 256 echoes)
 BEAMS = ("lf-vv", "lm-vv", "la-vv", "rf-vv", "rm-vv", "ra-vv")  # beam_number 1-6
 
-# MDR layout: name -> (offset, type, per node, scale factor)
+# MDR layout: name -> (offset, type, shape, scale factor); shape () per line,
+# (NODES,) per node. A format 11 MDR holds the lines of all six beams:
+# shape (6,) per line, (6, 256) per echo.
+_L, _N = (), (NODES,)
 _COMMON = {
-    "degraded_inst_mdr": (20, "u1", False, 1),
-    "degraded_proc_mdr": (21, "u1", False, 1),
-    "utc_day": (22, ">u2", False, 1),
-    "utc_ms": (24, ">u4", False, 1),
-    "sat_track_azi": (28, ">u2", False, 100),
-    "as_des_pass_eps": (30, "u1", False, 1),
-    "beam_number": (31, "u1", False, 1),
-    "sigma0_full": (32, ">i4", True, 10**6),
-    "inc_angle_full": (800, ">u2", True, 100),
-    "azi_angle_full": (1184, ">i2", True, 100),
-    "latitude_full": (1568, ">i4", True, 10**6),
-    "longitude_full": (2336, ">i4", True, 10**6),
+    "degraded_inst_mdr": (20, "u1", _L, 1),
+    "degraded_proc_mdr": (21, "u1", _L, 1),
+    "utc_day": (22, ">u2", _L, 1),
+    "utc_ms": (24, ">u4", _L, 1),
+    "sat_track_azi": (28, ">u2", _L, 100),
+    "as_des_pass_eps": (30, "u1", _L, 1),
+    "beam_number": (31, "u1", _L, 1),
+    "sigma0_full": (32, ">i4", _N, 10**6),
+    "inc_angle_full": (800, ">u2", _N, 100),
+    "azi_angle_full": (1184, ">i2", _N, 100),
+    "latitude_full": (1568, ">i4", _N, 10**6),
+    "longitude_full": (2336, ">i4", _N, 10**6),
 }
 LAYOUT_12 = _COMMON | {
-    "land_frac": (3104, ">u2", True, 100),
-    "flagfield_rf1": (3488, "u1", False, 1),
-    "flagfield_rf2": (3489, "u1", False, 1),
-    "flagfield_pl": (3490, "u1", False, 1),
-    "flagfield_gen1": (3491, "u1", False, 1),
-    "flagfield_gen2": (3492, "u1", True, 1),
+    "land_frac": (3104, ">u2", _N, 100),
+    "flagfield_rf1": (3488, "u1", _L, 1),
+    "flagfield_rf2": (3489, "u1", _L, 1),
+    "flagfield_pl": (3490, "u1", _L, 1),
+    "flagfield_gen1": (3491, "u1", _L, 1),
+    "flagfield_gen2": (3492, "u1", _N, 1),
 }
 LAYOUT_13 = _COMMON | {
-    "lcr": (3104, ">u2", True, 10**4),
-    "flagfield": (3488, ">u4", True, 1),
+    "lcr": (3104, ">u2", _N, 10**4),
+    "flagfield": (3488, ">u4", _N, 1),
 }
-LAYOUTS = {12: LAYOUT_12, 13: LAYOUT_13}
-MDR_SIZE = {12: 3684, 13: 4256}
+# format 11 (eps_ascatl1bszf_7.0.xml); UTC_LOCALISATION is a CDS long time.
+# SAT_TRACK_AZI is scaled by 10^2 as in format 12, not by the 10^4 of the XML:
+# the raw values have the format 12 range and only 10^2 matches AS_DES_PASS.
+_B, _E = (6,), (6, 256)
+UTC_11 = np.dtype([("day", ">u2"), ("ms", ">u4"), ("us", ">u2")])
+LAYOUT_11 = {
+    "utc_localisation": (20, UTC_11, _B, 1),
+    "sat_track_azi": (68, ">i4", _B, 100),
+    "as_des_pass_eps": (116, "u1", _B, 1),
+    "beam_number": (122, "u1", _B, 1),
+    "sigma0_full": (128, ">i4", _E, 10**6),
+    "inc_angle_full": (6272, ">i4", _E, 10**6),
+    "azi_angle_full": (12416, ">i4", _E, 10**6),
+    "latitude_full": (18560, ">i4", _E, 10**6),
+    "longitude_full": (24704, ">i4", _E, 10**6),
+    "flagfield_sin": (40064, "u1", _B, 1),
+    "flagfield_rf": (40070, "u1", _B, 1),
+    "flagfield_pl": (40076, "u1", _B, 1),
+    "flagfield_gen1": (40082, "u1", _B, 1),
+    "flagfield_gen2": (40088, "u1", _E, 1),
+}
+LAYOUTS = {11: LAYOUT_11, 12: LAYOUT_12, 13: LAYOUT_13}
+MDR_SIZE = {11: 41624, 12: 3684, 13: 4256}
 FLAGS_12 = ("flagfield_rf1", "flagfield_rf2", "flagfield_pl", "flagfield_gen1",
+            "flagfield_gen2")
+FLAGS_11 = ("flagfield_sin", "flagfield_rf", "flagfield_pl", "flagfield_gen1",
             "flagfield_gen2")
 
 # output name -> (raw field, valid range); NaN outside (as ascat generic)
@@ -139,6 +172,33 @@ BITS_12 = {
     "flagfield_gen1": {0: 12, 1: 13, 6: 14},
     "flagfield_gen2": {0: 15, 1: 16, 2: 17, 3: 18},
 }
+# format 11, the same for the flags it shares with format 12 (by name); its
+# other flags count as nominal and are not in the flagfield. The bits are
+# listed most significant first in eps_ascatl1bszf_7.0.xml:
+#   sin  0 F_ECHO 1 M_ECHO 2 C_ECHO 3 I_ECHO 4 F_NOISE 5 M_NOISE 6 C_NOISE
+#        7 I_NOISE
+#   rf   0 F_PG 1 V_PG 2 F_EXT_PG 3 F_FILTER 4 V_FILTER 5 F_EXT_FILTER
+#        6 F_TEL_FILTER
+#   pl   0 F_ORBIT 1 F_ATTITUDE 2 F_OMEGA 3 F_MAN 4 F_DSL
+#   gen1 0 F_E_TEL_PRES 1 F_TEL_IR (format 12 F_E_TEL_IR) 2 F_CE 3 V_CE 4 F_OA
+#        5 F_TEL
+#   gen2 0 F_S_A 1 F_LAND
+CAT_11 = {
+    "flagfield_sin": (0, 0, 0, 0, 1, 0, 0, 0),
+    "flagfield_rf": (1, 2, 0, 1, 2, 0, 0, 0),
+    "flagfield_pl": (2, 2, 2, 2, 0, 0, 0, 0),
+    "flagfield_gen1": (0, 2, 0, 0, 0, 0, 0, 0),
+    "flagfield_gen2": (1, 0, 0, 0, 0, 0, 0, 0),
+}
+BITS_11 = {
+    "flagfield_sin": {4: 0},
+    "flagfield_rf": {0: 1, 1: 2, 3: 3, 4: 4},
+    "flagfield_pl": {1: 8, 2: 9, 3: 10},
+    "flagfield_gen1": {0: 12, 1: 13},
+    "flagfield_gen2": {0: 15, 1: 16},
+}
+F_LAND_BIT_11 = 1  # of flagfield_gen2
+FLAG_TABLES = {11: (FLAGS_11, CAT_11, BITS_11), 12: (FLAGS_12, CAT_12, BITS_12)}
 ORBIT_S = 6082.0  # orbit duration [s]
 SVT_TO_ORBIT_START_S = 1520.5  # state vector time - orbit start [s]
 SAT_ID = np.array([4, 3, 5])  # spacecraft_id 1-3 (Metop-B, A, C) -> sat_id
@@ -152,7 +212,8 @@ class Szf:
     Attributes
     ----------
     data : dict of numpy.ndarray
-        Fields per line, shape (lines,) or (lines, 192).
+        Fields per line, shape (lines,) or (lines, nodes); 192 nodes, 256
+        echoes in format 11.
     metadata : dict
         Metadata (as read_eps_l1b).
     """
@@ -219,16 +280,16 @@ def f_usable(flagfield, ignore_noise_ool=False):
 
 
 @lru_cache(maxsize=None)
-def _flag_luts_12(name, ignore_noise_ool):
-    """Category (256 entries) and format 13 bits (256 entries) of a format 12
-    flag field."""
-    cat = np.array(CAT_12[name], np.int8)
-    if ignore_noise_ool and name == "flagfield_rf2":
+def _flag_luts_8bit(major, name, ignore_noise_ool):
+    """Category and format 13 bits (256 entries each) of a 8-bit flag field."""
+    _, cats, bits_13 = FLAG_TABLES[major]
+    cat = np.array(cats[name], np.int8)
+    if ignore_noise_ool and (major, name) == (12, "flagfield_rf2"):
         cat[1] = 0
     v = np.arange(256)
     bits = (v[:, None] >> np.arange(8)) & 1
     new = np.zeros(256, np.uint32)
-    for sbit, tbit in BITS_12[name].items():
+    for sbit, tbit in bits_13[name].items():
         new |= (bits[:, sbit].astype(np.uint32) << tbit)
     return (bits * cat).max(1).astype(np.int8), new
 
@@ -251,9 +312,8 @@ def mdr_dtype(layout, names, size):
     dtype : numpy.dtype
         Structured dtype with itemsize = size.
     """
-    formats = [
-        (layout[n][1], (NODES,)) if layout[n][2] else layout[n][1] for n in names
-    ]
+    formats = [(layout[n][1], layout[n][2]) if layout[n][2] else layout[n][1]
+               for n in names]
     return np.dtype({"names": names, "formats": formats,
                      "offsets": [layout[n][0] for n in names], "itemsize": size})
 
@@ -261,19 +321,22 @@ def mdr_dtype(layout, names, size):
 def _needed(fields, layout):
     need = set()
     for f in fields:
-        if f in SCALED:
+        if f == "f_land" and _land_from_flag(layout):
+            need.add("flagfield_gen2")
+        elif f in SCALED:
             if SCALED[f][0] not in layout:
                 msg = f"field {f!r} not in this format version"
                 raise KeyError(msg)
             need.add(SCALED[f][0])
         elif f in ("time", "orbit_nr"):
-            need |= {"utc_day", "utc_ms"}
+            need |= ({"utc_localisation"} if "utc_localisation" in layout
+                     else {"utc_day", "utc_ms"})
         elif f in ("beam_number", "swath_indicator"):
             need.add("beam_number")
         elif f == "as_des_pass":
             need.add("sat_track_azi")
         elif f in ("flagfield", "f_usable", "f_usable_user"):
-            need |= {"flagfield"} if "flagfield" in layout else set(FLAGS_12)
+            need |= {n for n in layout if n.startswith("flagfield")}
         elif f in layout:
             need.add(f)
         else:
@@ -312,21 +375,29 @@ def _lut16(f, typ, scale):
     return _finish(f, val, bad)
 
 
-def _flags_12(mdr, kind, ignore_noise_ool):
-    """flagfield (uint32) or f_usable (int8) of format 12, (lines, 192)."""
+def _flags_8bit(mdr, major, kind, ignore_noise_ool):
+    """flagfield (uint32) or f_usable (int8) of format 11 or 12, per node."""
+    shape = mdr["flagfield_gen2"].shape
     out = None
-    for name in FLAGS_12:
-        cat, new = _flag_luts_12(name, ignore_noise_ool)
+    for name in FLAG_TABLES[major][0]:
+        cat, new = _flag_luts_8bit(major, name, ignore_noise_ool)
         v = (new if kind == "flagfield" else cat)[mdr[name]]
-        if v.ndim == 1:
-            v = v[:, None]
+        if v.ndim < len(shape):
+            v = v[..., None]
         out = v if out is None else (out | v if kind == "flagfield"
                                      else np.maximum(out, v))
-    return np.broadcast_to(out, (len(mdr), NODES)).copy()
+    return np.broadcast_to(out, shape).copy()
 
 
-def _convert(f, mdr, layout, ignore_noise_ool):
+def _land_from_flag(layout):
+    """f_land from the F_LAND bit (format 11: no land fraction)."""
+    return "land_frac" not in layout and "flagfield_sin" in layout
+
+
+def _convert(f, mdr, layout, major, ignore_noise_ool):
     """One output field from the MDR view (time / orbit_nr are done later)."""
+    if f == "f_land" and _land_from_flag(layout):
+        return ((mdr["flagfield_gen2"] >> F_LAND_BIT_11) & 1).astype(np.float32)
     if f in SCALED:
         name = SCALED[f][0]
         _, typ, _, scale = layout[name]
@@ -343,19 +414,25 @@ def _convert(f, mdr, layout, ignore_noise_ool):
     if f == "swath_indicator":
         return (mdr["beam_number"] > 3).astype(np.int8)  # noqa: PLR2004
     if f == "as_des_pass":
-        return (mdr["sat_track_azi"] / 100.0 < 270.0).astype(np.uint8)  # noqa: PLR2004
+        scale = layout["sat_track_azi"][3]
+        return (mdr["sat_track_azi"] / scale < 270.0).astype(np.uint8)  # noqa: PLR2004
     if f in ("flagfield", "f_usable", "f_usable_user"):
         noise = ignore_noise_ool if f == "f_usable_user" else False
         if "flagfield" not in layout:
-            return _flags_12(mdr, "flagfield" if f == "flagfield" else "f_usable",
-                             noise)
+            return _flags_8bit(mdr, major,
+                               "flagfield" if f == "flagfield" else "f_usable",
+                               noise)
         if f == "flagfield":
             return mdr["flagfield"].astype(np.uint32)
         return f_usable(mdr["flagfield"], noise)
     if f == "_time":
+        if "utc_localisation" in layout:
+            utc = mdr["utc_localisation"]
+            day, ms = utc["day"], utc["ms"]
+        else:
+            day, ms = mdr["utc_day"], mdr["utc_ms"]
         return (np.datetime64("2000-01-01", "ms")
-                + mdr["utc_day"].astype("timedelta64[D]")
-                + mdr["utc_ms"].astype("timedelta64[ms]"))
+                + day.astype("timedelta64[D]") + ms.astype("timedelta64[ms]"))
     if f in layout:
         return mdr[f].astype(mdr[f].dtype.newbyteorder("="))
     return None
@@ -380,10 +457,19 @@ def _work(fields):
     return work
 
 
-def _convert_all(mdr, work, layout, ignore_noise_ool, pool):
-    conv = partial(_convert, mdr=mdr, layout=layout,
+def _lines_per_mdr(layout):
+    """1, or 6 for format 11 (one line per beam in each MDR)."""
+    return int(np.prod(layout["beam_number"][2]))
+
+
+def _convert_all(mdr, work, layout, major, ignore_noise_ool, pool):
+    """All work fields, per line (format 11: MDR x beam flattened to lines)."""
+    conv = partial(_convert, mdr=mdr, layout=layout, major=major,
                    ignore_noise_ool=ignore_noise_ool)
-    return dict(zip(work, pool.map(conv, work), strict=True))
+    out = dict(zip(work, pool.map(conv, work), strict=True))
+    if _lines_per_mdr(layout) > 1:
+        out = {f: v.reshape(-1, *v.shape[2:]) for f, v in out.items()}
+    return out
 
 
 def _metadata(mphr, major):
@@ -442,17 +528,19 @@ def _read_pipelined(inflater, path, fields, ignore_noise_ool, threads):
         return None
     dt = mdr_dtype(layout, _needed(fields, layout), size)
     work = _work(fields)
+    per = _lines_per_mdr(layout)
+    block = max(1, BLOCK_LINES // per)
     out = {}
     with ThreadPoolExecutor(max(1, min(threads, len(work)))) as pool:
-        for i0 in range(0, n, BLOCK_LINES):
-            i1 = min(i0 + BLOCK_LINES, n)
+        for i0 in range(0, n, block):
+            i1 = min(i0 + block, n)
             inflater.wait(pos + i1 * size)
             blk = np.frombuffer(buf, dt, count=i1 - i0, offset=pos + i0 * size)
-            res = _convert_all(blk, work, layout, ignore_noise_ool, pool)
+            res = _convert_all(blk, work, layout, major, ignore_noise_ool, pool)
             for f, v in res.items():
                 if f not in out:
-                    out[f] = np.empty((n, *v.shape[1:]), v.dtype)
-                out[f][i0:i1] = v
+                    out[f] = np.empty((n * per, *v.shape[1:]), v.dtype)
+                out[f][i0 * per:i1 * per] = v
     inflater.result()  # size / CRC check
     heads = buf[pos + size * np.arange(n, dtype=np.int64)]
     groups = buf[pos + 1 + size * np.arange(n, dtype=np.int64)]
@@ -468,9 +556,10 @@ def read_szf(path, fields=DEFAULT_FIELDS, ignore_noise_ool=False, threads=8):
     Parameters
     ----------
     path : str or pathlib.Path
-        .nat, .zip or .gz file, format major version 12 or 13.
+        .nat, .zip or .gz file, format major version 11, 12 or 13.
     fields : tuple of str, optional
-        Output fields: DEFAULT_FIELDS, plus "f_land" (format 12), "lcr"
+        Output fields: DEFAULT_FIELDS, plus "f_land" (format 12; format 11:
+        0 / 1 from the F_LAND bit), "lcr"
         (format 13), "f_usable_user" (f_usable with ignore_noise_ool) and raw
         MDR fields such as "as_des_pass_eps", "degraded_inst_mdr",
         "degraded_proc_mdr".
@@ -483,8 +572,8 @@ def read_szf(path, fields=DEFAULT_FIELDS, ignore_noise_ool=False, threads=8):
     Returns
     -------
     szf : Szf
-        Fields per line, node fields (lines, 192); NaN for fill and
-        out-of-range values of float fields.
+        Fields per line, node fields (lines, 192), format 11 (lines, 256);
+        NaN for fill and out-of-range values of float fields.
     """
     path = Path(path)
     fields = tuple(fields)
@@ -502,7 +591,7 @@ def read_szf(path, fields=DEFAULT_FIELDS, ignore_noise_ool=False, threads=8):
     mdr = eps.mdr_view(buf, mdr_dtype(layout, _needed(fields, layout), size), offs)
     work = _work(fields)
     with ThreadPoolExecutor(max(1, min(threads, len(work)))) as pool:
-        out = _convert_all(mdr, work, layout, ignore_noise_ool, pool)
+        out = _convert_all(mdr, work, layout, major, ignore_noise_ool, pool)
     return _assemble(out, fields, mphr, major, path)
 
 
@@ -570,25 +659,30 @@ _GENERIC = {
     "flagfield": ("<u4", 2**32 - 1, (0, 2**32 - 2)),
     "sat_id": ("<i8", 999999, None),
 }
-# f_usable_user: dtype and fill value of the ascat flag functions
-_USER = {12: ("u1", 63), 13: ("i1", 63)}
-# flagfield: format 13 keeps the file's byte order, format 12 is built (native)
-_FLAGFIELD = {12: "<u4", 13: ">u4"}
+# f_usable_user: dtype and fill value of the ascat flag functions; format 11
+# is not read by read_eps_l1b and takes the format 12 values
+_USER = {11: ("u1", 63), 12: ("u1", 63), 13: ("i1", 63)}
+# flagfield: format 13 keeps the file's byte order, formats 11 and 12 are built
+# in native byte order
+_FLAGFIELD = {11: "<u4", 12: "<u4", 13: ">u4"}
+_HAS_F_LAND = (11, 12)
 
 
 def _generic_fields(major, user):
     return [k for k in _GENERIC
-            if (k != "f_land" or major == 12) and (k != "f_usable_user" or user)]
+            if (k != "f_land" or major in _HAS_F_LAND)
+            and (k != "f_usable_user" or user)]
 
 
 def _to_generic(szf, major, user, to_xarray):
     """Per beam masked structured array (or xarray.Dataset), one obs per node."""
     names = _generic_fields(major, user)
     d = szf.data
+    nodes = d["sig"].shape[1]
     ds = OrderedDict()
     for i, beam in enumerate(BEAMS):
         sel = d["beam_number"] == i + 1
-        n = int(sel.sum()) * NODES
+        n = int(sel.sum()) * nodes
         cols, masks, fills, types = {}, {}, {}, []
         for k in names:
             typ, fill, rng = _GENERIC[k]
@@ -600,7 +694,7 @@ def _to_generic(szf, major, user, to_xarray):
                 v = np.full(n, szf.metadata["sat_id"], np.int64)
             else:
                 v = d[k][sel]
-                v = np.repeat(v, NODES) if v.ndim == 1 else v.reshape(-1)
+                v = np.repeat(v, nodes) if v.ndim == 1 else v.reshape(-1)
             v = v.astype(typ, copy=False)
             if np.dtype(typ).kind == "f":
                 m = np.isnan(v)
@@ -637,8 +731,8 @@ def read_eps_l1b_szf(filename, generic=True, to_xarray=False, flag_kwargs=None,
     """
     Read an ASCAT Level 1b SZF EPS native file, output as read_eps_l1b.
 
-    SZF files of format major version 12 or 13 with ``generic=True`` are read
-    with the fast reader (read_szf); everything else (other products and
+    SZF files of format major version 11, 12 or 13 with ``generic=True`` are
+    read with the fast reader (read_szf); everything else (other products and
     format versions, ``generic=False``, flag_kwargs other than
     ignore_noise_ool) is passed on to read_eps_l1b.
 
@@ -683,7 +777,7 @@ def read_eps_l1b_szf(filename, generic=True, to_xarray=False, flag_kwargs=None,
     fields = ["time", "orbit_nr", "beam_number", "sat_track_azi", "swath_indicator",
               "as_des_pass", "sig", "inc", "azi", "lat", "lon", "flagfield",
               "f_usable"]
-    if major == 12:  # noqa: PLR2004
+    if major in _HAS_F_LAND:
         fields.append("f_land")
     if user:
         fields.append("f_usable_user")
