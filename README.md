@@ -43,6 +43,13 @@ optional `grib` extra (Linux/OS X only):
 > pip install ascat[grib]
 > ```
 
+The fast reader of ASCAT EPS Native SZF files inflates zip archives about 1.3
+times faster with `zlib-ng`, available through the optional `fast` extra:
+
+> ```bash
+> pip install ascat[fast]
+> ```
+
 Plotting requires `matplotlib` and `eomaps`. They are not installed with the
 package; they are in the `plot` dependency group:
 
@@ -90,6 +97,25 @@ products and instruments:
 >
 > # as xarray.Dataset rather than numpy.ndarray
 > ascat, metadata = AscatL1bFile("ASCA_SZF_1B_M03_...nat").read(to_xarray=True)
+> ```
+
+Zip archives as delivered by EUMETSAT can be passed to the EPS Native, NetCDF
+and BUFR readers directly.
+
+ASCAT Level 1b EPS Native SZF files (format major version 11, 12 and 13, .nat
+or .zip) can also be read with a fast reader, which returns the same generic
+format, or the data per line, which is the fastest way to read many files:
+
+> ```python
+> from ascat.read_native.eps_szf_fast import read_eps_l1b_szf, read_many, read_szf
+>
+> ascat, metadata = read_eps_l1b_szf("ASCA_SZF_1B_M03_...zip")
+>
+> szf = read_szf("ASCA_SZF_1B_M03_...zip")  # node fields (lines, 192)
+> szf.beam("lf-vv")["sig"]
+>
+> for path, szf in read_many(paths):  # files read in parallel, in order
+>     ...
 > ```
 
 ## Command line interface ##
