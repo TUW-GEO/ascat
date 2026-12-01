@@ -47,6 +47,9 @@ classifiers = [
 # pygrib is only needed for reading H SAF GRIB products (ascat.h_saf) and has
 # no pip wheel on Windows (conda-forge only), so it is kept as an extra.
 grib = ["pygrib"]
+# zlib-ng inflates zip members ~1.3x faster for the fast SZF reader
+# (ascat.read_native.eps_szf_fast); zlib is used without it.
+fast = ["zlib-ng>=1.1.0"]
 docs = [
     "sphinx>=7.2.6",
     "sphinx-copybutton",

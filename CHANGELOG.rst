@@ -5,6 +5,16 @@ Changelog
 Unreleased
 ==========
 
+- Add a fast reader for ASCAT Level 1b EPS Native SZF files of format major
+  version 12 and 13 (``ascat.read_native.eps_szf_fast``): fixed MDR layouts
+  instead of the XML templates, one structured view of all MDRs, lookup
+  tables for the 16-bit fields, threaded conversion and zip members converted
+  while they are inflated (``ascat.read_native.eps_records``).
+  ``read_szf`` / ``read_many`` return the data per line (node fields
+  ``(lines, 192)``); ``read_eps_l1b_szf`` and ``AscatL1bEpsSzfFileFast``
+  return the same generic output as ``read_eps_l1b(generic=True)`` and pass
+  other products, format versions and ``generic=False`` on to it. Optional
+  extra ``fast`` (zlib-ng).
 - Re-enable the Windows test run in CI,
 - Fix a CI hang in which ``to_netcdf()`` blocked forever while acquiring
   xarray's netCDF write lock.
