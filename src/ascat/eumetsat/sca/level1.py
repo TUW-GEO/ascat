@@ -45,6 +45,7 @@ from ascat.eumetsat.sca.flags import set_flags
 from ascat.file_handling import ChronFiles
 from ascat.read_native.base import AscatFile
 from ascat.utils import netcdf_attrs
+from ascat.utils import hstack
 from ascat.utils import Spacecraft
 
 #: SCA beam groups of the SZF product, keyed by an ASCAT style beam name.
@@ -576,7 +577,7 @@ class ScaL1bSzfFile(AscatFile):
                                               dim="obs",
                                               combine_attrs="drop_conflicts")
             else:
-                merged_data[beam] = np.hstack(merged_data[beam])
+                merged_data[beam] = hstack(merged_data[beam])
 
         return merged_data, metadata
 
@@ -659,7 +660,7 @@ class ScaL1bSzrFile(AscatFile):
             merged_data = xr.concat(data, dim="obs",
                                     combine_attrs="drop_conflicts")
         else:
-            merged_data = np.hstack(data)
+            merged_data = hstack(data)
 
         return merged_data, metadata
 

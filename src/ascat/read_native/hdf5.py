@@ -14,6 +14,7 @@ import numpy as np
 import xarray as xr
 
 from ascat.utils import mask_dtype_nans
+from ascat.utils import hstack
 from ascat.utils import netcdf_attrs
 from ascat.read_native import AscatFile
 from ascat.read_native.eps_native import set_flags
@@ -207,7 +208,7 @@ class AscatL1bHdf5File(AscatFile):
                                               dim="obs",
                                               combine_attrs="drop_conflicts")
             else:
-                merged_data[beam] = np.hstack(merged_data[beam])
+                merged_data[beam] = hstack(merged_data[beam])
 
         merged_data = (merged_data, metadata)
 

@@ -25,6 +25,31 @@ from ascat.array_utils import (  # noqa: F401
 )
 
 
+def hstack(arrays):
+    """
+    Concatenate 1d (structured) arrays, keeping masks and fill values.
+
+    numpy.hstack drops the mask of masked arrays and numpy.ma.concatenate the
+    fill values, so masked arrays are concatenated with numpy.ma.concatenate
+    and get the fill values of the first array.
+
+    Parameters
+    ----------
+    arrays : sequence of numpy.ndarray or numpy.ma.MaskedArray
+        Arrays.
+
+    Returns
+    -------
+    array : numpy.ndarray or numpy.ma.MaskedArray
+        Concatenated array.
+    """
+    if not isinstance(arrays[0], np.ma.MaskedArray):
+        return np.hstack(arrays)
+    out = np.ma.concatenate(arrays)
+    out.fill_value = arrays[0].fill_value
+    return out
+
+
 def mask_dtype_nans(ds):
     """
     Mask NaNs in a dataset based on the dtypes of its variables.

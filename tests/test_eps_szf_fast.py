@@ -156,9 +156,17 @@ def test_file_class_matches_generic_class():
     for beam in b:
         assert_same_beam(a[beam], b[beam], beam)
     assert_same_metadata(ma, mb)
-    # several files are merged per beam
-    a2, _ = AscatL1bEpsSzfFileFast([FMV12, FMV12]).read()
-    assert a2["lf-vv"].size == 2 * a["lf-vv"].size
+    # several files are merged per beam, keeping masks and fill values
+    for cls, one in [(AscatL1bEpsSzfFileFast, a), (AscatL1bEpsFileGeneric, b)]:
+        two, _ = cls([FMV12, FMV12]).read()
+        for beam in one:
+            x = one[beam]
+            assert np.ma.getmaskarray(x["sig"]).any()
+            for k in x.dtype.names:
+                np.testing.assert_array_equal(
+                    np.ma.getmaskarray(two[beam][k]),
+                    np.tile(np.ma.getmaskarray(x[k]), 2), err_msg=f"{beam} {k}")
+                assert two[beam][k].fill_value == x[k].fill_value, f"{beam} {k}"
 
 
 @needs13

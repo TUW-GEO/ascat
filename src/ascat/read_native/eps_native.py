@@ -19,6 +19,7 @@ from datetime import timedelta
 
 from ascat.utils import get_toi_subset, get_roi_subset
 from ascat.utils import tmp_unzip
+from ascat.utils import hstack
 from ascat.utils import get_bit, set_bit
 from ascat.utils import dtype_to_nan
 from ascat.utils import mask_dtype_nans
@@ -135,7 +136,7 @@ class AscatL1bEpsSzfFile(AscatFile):
                                               dim="obs",
                                               combine_attrs="drop_conflicts")
             else:
-                merged_data[beam] = np.hstack(merged_data[beam])
+                merged_data[beam] = hstack(merged_data[beam])
 
         merged_data = (merged_data, metadata)
 
@@ -202,13 +203,13 @@ class AscatL1bEpsFile(AscatFile):
                                                   dim="obs",
                                                   combine_attrs="drop_conflicts")
                 else:
-                    merged_data[beam] = np.hstack(merged_data[beam])
+                    merged_data[beam] = hstack(merged_data[beam])
         else:
             if isinstance(data[0], xr.Dataset):
                 merged_data = xr.concat(data, dim="obs",
                                         combine_attrs="drop_conflicts")
             else:
-                merged_data = np.hstack(data)
+                merged_data = hstack(data)
 
         merged_data = (merged_data, metadata)
 
@@ -268,10 +269,10 @@ class AscatL2EpsFile(AscatFile):
             if isinstance(data[0], xr.Dataset):
                 data = xr.concat(data, dim="obs", combine_attrs="drop_conflicts")
             else:
-                data = np.hstack(data)
+                data = hstack(data)
             data = (data, metadata)
         else:
-            data = np.hstack(data)
+            data = hstack(data)
 
         return data
 
