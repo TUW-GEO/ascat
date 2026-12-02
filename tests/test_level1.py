@@ -8,7 +8,10 @@ Test ASCAT Level 1 reader.
 
 import sys
 import pytest
+import gzip
+import shutil
 import unittest
+import zipfile
 from datetime import datetime
 
 import numpy as np
@@ -270,6 +273,24 @@ class Test_AscatL1bFile(unittest.TestCase):
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason="Does not work on Windows")
+def test_compressed_hdf5(tmp_path):
+    """
+    HDF5 files can be read from .zip and .gz files.
+    """
+    h5 = (get_testdata_path() / "eumetsat" / "ASCAT_generic_reader_data" / "hdf5"
+          / "ASCA_SZF_1B_M01_20180611041800Z_20180611055959Z_N_O_20180611050637Z.h5")
+    z = tmp_path / (h5.stem + ".zip")
+    with zipfile.ZipFile(z, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.write(h5, h5.name)
+    gz = tmp_path / (h5.name + ".gz")
+    with h5.open("rb") as src, gzip.open(gz, "wb", compresslevel=1) as dst:
+        shutil.copyfileobj(src, dst)
+    ref, _ = AscatL1bFile(h5).read()
+    for f in (z, gz):
+        data, _ = AscatL1bFile(f).read()
+        nptest.assert_array_equal(data["lf-vv"]["sig"], ref["lf-vv"]["sig"])
+
+
 class Test_AscatL1bFileList(unittest.TestCase):
     """
     Test read AscatL1bFileList in various formats.

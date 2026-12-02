@@ -6,8 +6,10 @@
 Readers for ASCAT Level 1b in HDF5 format.
 """
 
+import os
 from collections import defaultdict
 from collections import OrderedDict
+from contextlib import contextmanager
 
 import h5py
 import numpy as np
@@ -16,8 +18,22 @@ import xarray as xr
 from ascat.utils import mask_dtype_nans
 from ascat.utils import hstack
 from ascat.utils import netcdf_attrs
+from ascat.utils import tmp_unzip
 from ascat.read_native import AscatFile
 from ascat.read_native.eps_native import set_flags
+
+@contextmanager
+def _open_h5(filename):
+    """Open an HDF5 file, from an unzipped temporary copy if .gz or .zip."""
+    zipped = os.path.splitext(filename)[1] in (".gz", ".zip")
+    path = tmp_unzip(filename) if zipped else filename
+    try:
+        with h5py.File(path, mode="r") as fid:
+            yield fid
+    finally:
+        if zipped:
+            os.remove(path)
+
 
 class AscatL1bHdf5File(AscatFile):
     """
@@ -52,7 +68,7 @@ class AscatL1bHdf5File(AscatFile):
         mdr_descr_path = root + "DATA/MDR_1B_FULL_ASCA_Level_1_DESCR"
         metadata_path = root + "METADATA"
 
-        with h5py.File(filename, mode="r") as fid:
+        with _open_h5(filename) as fid:
             mdr = fid[mdr_path]
             mdr_descr = fid[mdr_descr_path]
             mdr_metadata = fid[metadata_path]
