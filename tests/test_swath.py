@@ -310,6 +310,30 @@ class TestSwathGridFiles(unittest.TestCase):
     #     self.assertTrue(np.all(trimmed_ds["time"].values < end_dt))
     #     self.assertTrue(np.all(trimmed_ds["time"].values >= start_dt))
 
+    def test_stack_consecutive_periods(self):
+        # stacking two consecutive periods gives the same cell files as
+        # stacking the whole period at once (no file is stacked twice)
+        swath_path = TESTDATA_PATH / "hsaf/h129/swaths/"
+        sf = SwathGridFiles.from_product_id(swath_path, "h129")
+        cells = [2587, 2588]
+        whole = self.tempdir_path / "whole"
+        split = self.tempdir_path / "split"
+        whole.mkdir()
+        split.mkdir()
+        sf.stack_to_cell_files(whole, 4 * (1024**3), cells=cells,
+                               date_range=(datetime(2021, 1, 1), datetime(2021, 1, 31)),
+                               print_progress=False)
+        for date_range in [(datetime(2021, 1, 1), datetime(2021, 1, 18, 23, 59, 59)),
+                           (datetime(2021, 1, 19), datetime(2021, 1, 31))]:
+            sf.stack_to_cell_files(split, 4 * (1024**3), cells=cells,
+                                   date_range=date_range, print_progress=False)
+        for c in cells:
+            with xr.open_dataset(whole / f"{c}.nc") as a, \
+                    xr.open_dataset(split / f"{c}.nc") as b:
+                assert len(a.obs) > 0
+                np.testing.assert_array_equal(np.sort(a["time"].values),
+                                              np.sort(b["time"].values))
+
     def test_stack_to_cell_files(self):
         swath_path = TESTDATA_PATH / "hsaf/h129/swaths/"
         sf = SwathGridFiles.from_product_id(swath_path, "h129")

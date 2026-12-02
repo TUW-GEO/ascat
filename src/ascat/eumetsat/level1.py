@@ -58,6 +58,8 @@ class AscatL1bBufrFileList(ChronFiles):
     Class reading ASCAT L1b BUFR files.
     """
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat, product, filename_template=None):
         """
         Initialize.
@@ -121,6 +123,8 @@ class AscatL1bNcFileList(ChronFiles):
     Class reading ASCAT L1b NetCDF files.
     """
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat, product, filename_template=None):
         """
         Initialize.
@@ -137,7 +141,7 @@ class AscatL1bNcFileList(ChronFiles):
             Filename template (default:
             "W_XX-EUMETSAT-Darmstadt,SURFACE+SATELLITE,METOP{sat}+ASCAT_C_EUMP_{date}_*_eps_o_{product}_l1.nc")
         """
-        self.sat = Spacecraft(sat).sat_name
+        self.sat = "?" if sat == "?" else Spacecraft(sat).sat_name
 
         lut = {"szr": "125", "szo": "250"}
         self.product = lut[product]
@@ -182,6 +186,8 @@ class AscatL1bEpsFileList(ChronFiles):
     """
     Class reading ASCAT L1b Eps files.
     """
+
+    date_field_fmt = "%Y%m%d%H%M%S"
 
     def __init__(self, path, sat, product, filename_template=None):
         """
@@ -244,6 +250,8 @@ class AscatL1bHdf5FileList(ChronFiles):
     """
     Class reading ASCAT L1b HDF5 files.
     """
+
+    date_field_fmt = "%Y%m%d%H%M%S"
 
     def __init__(self, path, sat, product, filename_template=None):
         """

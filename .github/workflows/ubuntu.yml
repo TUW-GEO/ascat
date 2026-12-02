@@ -6,13 +6,13 @@ on:
   schedule:
     - cron: "0 0 * * *" # daily
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build py${{ matrix.python-version }} @ ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # HDF5 file locking hangs to_netcdf() on some CI filesystems
-    env:
-      HDF5_USE_FILE_LOCKING: "FALSE"
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +20,7 @@ jobs:
         os: ["ubuntu-latest"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false # does not work with self-hosted testdata
       - name: Install system dependencies
@@ -28,16 +28,15 @@ jobs:
           sudo apt-get update
           # libeccodes: a single shared eccodes used by BOTH pdbufr and pygrib
           # (mirrors the old conda-forge setup). pkg-config lets pygrib's source
-          # build locate it. libtiff is needed by pyresample/pykdtree.
-          sudo apt-get install -y libtiff-dev libeccodes-dev libeccodes-tools pkg-config
-          sudo ln -s /usr/lib/x86_64-linux-gnu/libtiff.so.6 /usr/lib/x86_64-linux-gnu/libtiff.so.5
+          # build locate it.
+          sudo apt-get install -y libeccodes-dev libeccodes-tools pkg-config
       - name: Checkout test data
         run: |
           git submodule init
           git submodule sync
           git submodule update
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
@@ -66,11 +65,14 @@ jobs:
           COVERALLS_FLAG_NAME: ${{ matrix.python-version }}
           COVERALLS_PARALLEL: true
       - name: Build sdist and wheel
+        # pure Python package: one build is enough
+        if: matrix.python-version == '3.13'
         run: uv build --out-dir .artifacts/dist
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v7
         with:
-          name: Artifacts-py${{ matrix.python-version }}
+          name: Artifacts
           path: .artifacts/*
 
   coveralls:
@@ -82,6 +84,6 @@ jobs:
       - name: Finished
         continue-on-error: true
         run: |
-          pip3 install --upgrade coveralls && coveralls --service=github --finish
+          pip3 install --upgrade coveralls && coveralls --service=github-actions --finish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

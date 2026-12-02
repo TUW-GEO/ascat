@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
 # SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
 
+import importlib.util
 import sys
 import pytest
 import unittest
@@ -169,6 +170,8 @@ class Test_AscatNrtSsm(unittest.TestCase):
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason="Does not work on Windows")
+@pytest.mark.skipif(importlib.util.find_spec("pygrib") is None,
+                    reason="pygrib (grib extra) not installed")
 class Test_H14(unittest.TestCase):
 
     def setUp(self):

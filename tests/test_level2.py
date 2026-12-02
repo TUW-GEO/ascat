@@ -370,6 +370,16 @@ class Test_AscatL2FileList(unittest.TestCase):
         product = 'smo'
         self.eps_smo = AscatL2EpsFileList(path, sat, product)
 
+    def test_nc_sat_wildcard(self):
+        """
+        sat="?" matches any Metop satellite.
+        """
+        dt = datetime(2018, 6, 12, 3, 57, 0)
+        nc_any = AscatL2NcFileList(self.nc_smo.root_path, "?", "smo")
+        a, _ = self.nc_smo.read(dt)
+        b, _ = nc_any.read(dt)
+        nptest.assert_array_equal(a["lat"], b["lat"])
+
     def test_smo_read_date(self):
         """
         Test read date for SMO formats.

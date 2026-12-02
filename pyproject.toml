@@ -1,6 +1,6 @@
 [project]
 name = "ascat"
-version = "2.8.1"
+version = "3.0.0"
 description = "Read and process backscatter and soil moisture data from the Advanced Scatterometer (ASCAT)"
 readme = "README.md"
 license = { file = "LICENSE.txt" }
@@ -47,6 +47,14 @@ classifiers = [
 # pygrib is only needed for reading H SAF GRIB products (ascat.h_saf) and has
 # no pip wheel on Windows (conda-forge only), so it is kept as an extra.
 grib = ["pygrib"]
+# zlib-ng inflates zip members ~1.3x faster for the fast SZF reader
+# (ascat.read_native.eps_szf_fast); zlib is used without it.
+fast = ["zlib-ng>=1.1.0"]
+# matplotlib and eomaps are only needed for plot_szf (ascat.plot)
+plot = [
+    "eomaps>=8.4",
+    "matplotlib>=3.11.2",
+]
 docs = [
     "sphinx>=7.2.6",
     "sphinx-copybutton",
@@ -71,7 +79,7 @@ ascat_product_info = "ascat.product_info.interface:run_product_info_interface"
 plot_szf = "ascat.plot.interface:run_plot_szf"
 
 [build-system]
-requires = ["uv_build>=0.9.17,<0.10.0"]
+requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
@@ -89,11 +97,6 @@ test = [
 lint = [
     "ruff>=0.14.12",
 ]
-plot = [
-    "eomaps>=8.4",
-    "matplotlib>=3.11.2",
-]
-
 [tool.ruff]
 line-length = 88
 indent-width = 4

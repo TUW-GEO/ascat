@@ -2,10 +2,27 @@
 Changelog
 =========
 
-Unreleased
-==========
+Version 3.0.0
+=============
 
-- Re-enable the Windows test run in CI,
+- Add a fast reader for ASCAT Level 1b EPS Native SZF files of format major
+  version 12 and 13 (``ascat.read_native.eps_szf_fast``): fixed MDR layouts
+  instead of the XML templates, one structured view of all MDRs, lookup
+  tables for the 16-bit fields, threaded conversion and zip members converted
+  while they are inflated (``ascat.read_native.eps_records``).
+  ``read_szf`` / ``read_many`` return the data per line (node fields
+  ``(lines, 192)``); ``read_eps_l1b_szf`` and ``AscatL1bEpsSzfFileFast``
+  return the same generic output as ``read_eps_l1b(generic=True)`` and pass
+  other products, format versions and ``generic=False`` on to it. Optional
+  extra ``fast`` (zlib-ng).
+- Read ASCAT Level 1b EPS Native SZF files of format major version 11 with
+  the fast reader, which ``read_eps_l1b`` does not read. An MDR holds one line
+  of each of the six beams with 256 echoes, returned as six lines; echoes
+  without data are masked. The flags shared with format 12 keep its
+  categories and flagfield bits, the others count as nominal, and "f_land" is
+  0 or 1 from the F_LAND bit. sat_track_azi is scaled by 10^2 as in format 12,
+  not by the 10^4 of the format description, which the data contradict.
+- Re-enable the Windows test run in CI.
 - Fix a CI hang in which ``to_netcdf()`` blocked forever while acquiring
   xarray's netCDF write lock.
 - Close the netCDF handles cached by xarray before removing temporary
@@ -19,6 +36,15 @@ Unreleased
   ``AscatL1bEpsFileList.read_period()``), which raised ``UnboundLocalError``.
   ``PRODUCT_TYPE`` is upper case in the MPHR but was compared against a lower
   case literal, so SZF data always took an unreachable branch.
+- Keep the masks and fill values when the masked arrays of several files are
+  merged (EPS Native, HDF5 and SCA SZF beams). ``np.hstack`` dropped the
+  masks, so fill values were returned as valid data.
+- Default ``date_field_fmt`` of ``search_period()`` and ``read_period()`` to
+  the date format of the file names in the EUMETSAT file lists
+  ("%Y%m%d%H%M%S"), which raised "unconverted data remains" unless the format
+  was passed. ``ChronFiles.date_field_fmt`` holds the default of a file list.
+- Read zipped and gzipped ASCAT Level 1b HDF5 files, which were passed to
+  h5py as they were.
 - Fix reading ASCAT Level 1b EPS Native SZF files with ``generic=False``,
   which raised ``AttributeError`` because a fill value was read from every
   field although only the generic conversion produces masked arrays.
@@ -98,13 +124,18 @@ Unreleased
   part of it. ``SwathGridFiles.swath_search()`` and ``.read()`` take a
   ``dt_buffer`` argument for this, as the file lists already did. Swath files
   are named after their start time, so a file overlapping the beginning of the
-  period was missed.
+  period was missed. ``stack_to_cell_files()`` still selects the files by
+  their start time without a buffer, so consecutive runs do not stack a file
+  twice.
 - Close the swath file opened to check whether it intersects the area of
   interest, which was read twice and left open once.
 - Fix the generic format of the ASCAT Level 1b HDF5 SZF products, which held a
   field "beam_number" that was never written. The beam number is left out of
   the generic format, as it is for the EPS Native products, where the dataset
   the beam belongs to already says which one it is.
+- Fix ``f_usable`` of the ASCAT Level 1b HDF5 SZF products, which was
+  computed from the per-line flags of other lines (``np.tile`` instead of
+  ``np.repeat``).
 - Add a test reading every product in all combinations of the generic and the
   xarray format.
 - Read only the polarizations of interest from an EPS-SG SCA Level 1b SZF
@@ -115,8 +146,9 @@ Unreleased
   Level 1b SZF file on a map and tells what the file says about a measurement
   which is clicked. Both instruments are read by the same routine, as their
   readers return the same generic fields; which one a file belongs to follows
-  from its name. Plotting needs matplotlib and eomaps, which are in the "plot"
-  dependency group rather than installed with the package.
+  from its name. Plotting needs matplotlib and eomaps, which are in the optional
+  "plot" extra (``pip install "ascat[plot]"``) rather than installed with the
+  package.
 - Fix ``ascat_swath_agg --help``, which raised a ``ValueError`` because the
   percent signs in the descriptions of the masking thresholds were read as
   format characters.

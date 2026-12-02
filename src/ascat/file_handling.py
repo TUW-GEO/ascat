@@ -559,7 +559,14 @@ def _is_empty(data):
 class ChronFiles(MultiFileHandler):
     """
     Managing chronological files with a date field in the filename.
+
+    Attributes
+    ----------
+    date_field_fmt : str
+        Default format of the date field in the filenames (%Y%m%d).
     """
+
+    date_field_fmt = "%Y%m%d"
 
     def __init__(
         self,
@@ -688,7 +695,7 @@ class ChronFiles(MultiFileHandler):
                     timestamp,
                     search_date_fmt="%Y%m%d*",
                     date_field="date",
-                    date_field_fmt="%Y%m%d",
+                    date_field_fmt=None,
                     return_date=False,
                     **fmt_kwargs):
         """
@@ -703,7 +710,7 @@ class ChronFiles(MultiFileHandler):
         date_field : str, optional
             Date field name (default: "date")
         date_field_format : str, optional
-            Date field string format (default: %Y%m%d).
+            Date field string format (default: date_field_fmt of the class).
         return_date : bool, optional
             Return date parsed from filename (default: False).
 
@@ -714,6 +721,8 @@ class ChronFiles(MultiFileHandler):
         dates : list of datetime
             Parsed date of filename (only returned if return_date=True).
         """
+        if date_field_fmt is None:
+            date_field_fmt = self.date_field_fmt
         fn_read_fmt, sf_read_fmt, _, _ = self._fmt(timestamp, **fmt_kwargs)
         fn_read_fmt[date_field] = timestamp.strftime(search_date_fmt)
 
@@ -737,7 +746,7 @@ class ChronFiles(MultiFileHandler):
         dt_delta=timedelta(days=1),
         search_date_fmt="%Y%m%d*",
         date_field="date",
-        date_field_fmt="%Y%m%d",
+        date_field_fmt=None,
         end_inclusive=True,
         **fmt_kwargs
     ):
@@ -757,7 +766,7 @@ class ChronFiles(MultiFileHandler):
         date_field : str, optional
             Date field name (default: "date").
         date_field_fmt : str, optional
-            Date field string format (default: %Y%m%d).
+            Date field string format (default: date_field_fmt of the class).
         end_inclusive : bool, optional
             Include files dated exactly at dt_end if True (default: True).
 
@@ -766,6 +775,8 @@ class ChronFiles(MultiFileHandler):
         filenames : list of str
             Filenames.
         """
+        if date_field_fmt is None:
+            date_field_fmt = self.date_field_fmt
         filenames = []
 
         # A search date covers a whole dt_delta long interval, so search one
@@ -796,7 +807,7 @@ class ChronFiles(MultiFileHandler):
         dt_buffer=timedelta(days=1),
         search_date_fmt="%Y%m%d*",
         date_field="date",
-        date_field_fmt="%Y%m%d",
+        date_field_fmt=None,
         end_inclusive=True,
         fmt_kwargs={},
         **kwargs,
@@ -820,13 +831,15 @@ class ChronFiles(MultiFileHandler):
         date_field : str, optional
             Date field name (default: "date").
         date_field_fmt : str, optional
-            Date field string format (default: %Y%m%d).
+            Date field string format (default: date_field_fmt of the class).
 
         Returns
         -------
         data : dict, numpy.ndarray
             Data stored in file.
         """
+        if date_field_fmt is None:
+            date_field_fmt = self.date_field_fmt
         filenames = self.search_period(dt_start - dt_buffer, dt_end, dt_delta,
                                        search_date_fmt, date_field,
                                        date_field_fmt, end_inclusive, **fmt_kwargs)

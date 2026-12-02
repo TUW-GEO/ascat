@@ -685,7 +685,8 @@ class SwathGridFiles(ChronFiles):
         max_nbytes : int
             Maximum number of bytes to open as xarray datasets before dumping to disk.
         date_range : tuple of datetime.datetime, optional
-            Start and end date for the search.
+            Start and end date of the swath files to stack (by file start
+            time).
         fmt_kwargs : dict, optional
             Additional keyword arguments passed to ascat.file_handling.ChronFiles.search_period.
         cells : list of int, optional
@@ -700,8 +701,11 @@ class SwathGridFiles(ChronFiles):
         fmt_kwargs = fmt_kwargs or {}
         if date_range is not None:
             dt_start, dt_end = date_range
+            # no search buffer: each swath file belongs to the period of its
+            # start time, so consecutive runs do not write data twice
             filenames = self.swath_search(
-                dt_start, dt_end, cell=cells, **fmt_kwargs)
+                dt_start, dt_end, dt_buffer=timedelta(0), cell=cells,
+                **fmt_kwargs)
         else:
             filenames = list(Path(self.root_path).glob("**/*.nc"))
 
