@@ -36,7 +36,7 @@ jobs:
           git submodule sync
           git submodule update
       - name: Install uv
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
