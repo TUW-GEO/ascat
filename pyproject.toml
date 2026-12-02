@@ -50,6 +50,11 @@ grib = ["pygrib"]
 # zlib-ng inflates zip members ~1.3x faster for the fast SZF reader
 # (ascat.read_native.eps_szf_fast); zlib is used without it.
 fast = ["zlib-ng>=1.1.0"]
+# matplotlib and eomaps are only needed for plot_szf (ascat.plot)
+plot = [
+    "eomaps>=8.4",
+    "matplotlib>=3.11.2",
+]
 docs = [
     "sphinx>=7.2.6",
     "sphinx-copybutton",
@@ -92,11 +97,6 @@ test = [
 lint = [
     "ruff>=0.14.12",
 ]
-plot = [
-    "eomaps>=8.4",
-    "matplotlib>=3.11.2",
-]
-
 [tool.ruff]
 line-length = 88
 indent-width = 4

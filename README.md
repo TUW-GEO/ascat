@@ -51,10 +51,10 @@ times faster with `zlib-ng`, available through the optional `fast` extra:
 > ```
 
 Plotting requires `matplotlib` and `eomaps`. They are not installed with the
-package; they are in the `plot` dependency group:
+package; they are in the optional `plot` extra:
 
 > ```bash
-> uv sync --group plot
+> pip install ascat[plot]
 > ```
 
 ## Supported datasets ##
@@ -226,7 +226,7 @@ of the CF conventions, and can be converted between them.
 The measurements of an ASCAT or EPS-SG SCA Level 1b SZF file are put on a map,
 coloured by whichever field is of interest. Which of the two instruments a file
 belongs to follows from its name. Clicking a measurement shows what the file
-says about it. This needs the `plot` dependency group, see above.
+says about it. This needs the `plot` extra, see above.
 
 > ```bash
 > plot_szf ASCA_SZF_1B_M03_20260619232100Z_...nat --parameter sig
@@ -254,7 +254,7 @@ If you want to contribute please follow these steps:
 - Fork the ascat repository to your account
 - Clone the repository, make sure you use ``git clone --recursive`` to also get the test data repository.
 - Set up the development environment with [uv](https://docs.astral.sh/uv/): ``uv sync``
-  (add ``--extra grib`` for GRIB support, ``--group plot`` for plotting)
+  (add ``--extra grib`` for GRIB support, ``--extra plot`` for plotting)
 - Make a new feature branch from the ascat master branch
 - Add your feature
 - Please include tests for your contributions in one of the test directories

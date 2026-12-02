@@ -7,7 +7,7 @@ Test plotting a full resolution backscatter file.
 
 Reading and preparing the measurements is tested without a plot, as matplotlib
 and eomaps are not installed with the package. The plot itself is tested where
-they are, see the "plot" dependency group.
+they are, see the "plot" extra.
 """
 
 from datetime import datetime

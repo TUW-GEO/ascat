@@ -11,7 +11,7 @@ antenna beams asked for are put on a map, and clicking one shows what the file
 says about it.
 
 Plotting needs matplotlib and eomaps, which are not installed with the package.
-They are in its "plot" dependency group, so ``uv sync --group plot`` adds them.
+They are in its "plot" extra: ``pip install ascat[plot]``.
 """
 
 from pathlib import Path

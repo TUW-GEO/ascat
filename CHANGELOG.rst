@@ -132,8 +132,9 @@ Version 3.0.0
   Level 1b SZF file on a map and tells what the file says about a measurement
   which is clicked. Both instruments are read by the same routine, as their
   readers return the same generic fields; which one a file belongs to follows
-  from its name. Plotting needs matplotlib and eomaps, which are in the "plot"
-  dependency group rather than installed with the package.
+  from its name. Plotting needs matplotlib and eomaps, which are in the optional
+  "plot" extra (``pip install ascat[plot]``) rather than installed with the
+  package.
 - Fix ``ascat_swath_agg --help``, which raised a ``ValueError`` because the
   percent signs in the descriptions of the masking thresholds were read as
   format characters.

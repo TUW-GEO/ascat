@@ -78,6 +78,10 @@ fast = [
 grib = [
     { name = "pygrib" },
 ]
+plot = [
+    { name = "eomaps" },
+    { name = "matplotlib" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -90,10 +94,6 @@ dev = [
 ]
 lint = [
     { name = "ruff" },
-]
-plot = [
-    { name = "eomaps" },
-    { name = "matplotlib" },
 ]
 test = [
     { name = "pip" },
@@ -108,11 +108,13 @@ requires-dist = [
     { name = "cadati" },
     { name = "dask" },
     { name = "eccodes" },
+    { name = "eomaps", marker = "extra == 'plot'", specifier = ">=8.4" },
     { name = "fibgrid" },
     { name = "flox" },
     { name = "h5netcdf" },
     { name = "h5py" },
     { name = "lxml" },
+    { name = "matplotlib", marker = "extra == 'plot'", specifier = ">=3.11.2" },
     { name = "myst-nb", marker = "extra == 'docs'", specifier = ">=1.0.0" },
     { name = "netcdf4" },
     { name = "numpy" },
@@ -133,7 +135,7 @@ requires-dist = [
     { name = "zarr" },
     { name = "zlib-ng", marker = "extra == 'fast'", specifier = ">=1.1.0" },
 ]
-provides-extras = ["grib", "fast", "docs"]
+provides-extras = ["grib", "fast", "plot", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -145,10 +147,6 @@ dev = [
     { name = "ruff", specifier = ">=0.14.12" },
 ]
 lint = [{ name = "ruff", specifier = ">=0.14.12" }]
-plot = [
-    { name = "eomaps", specifier = ">=8.4" },
-    { name = "matplotlib", specifier = ">=3.11.2" },
-]
 test = [
     { name = "pip", specifier = ">=25.3" },
     { name = "pre-commit", specifier = ">=4.5.1" },
