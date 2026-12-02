@@ -291,6 +291,7 @@ def test_compressed_hdf5(tmp_path):
         nptest.assert_array_equal(data["lf-vv"]["sig"], ref["lf-vv"]["sig"])
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason="Does not work on Windows")
 class Test_AscatL1bFileList(unittest.TestCase):
     """
     Test read AscatL1bFileList in various formats.
