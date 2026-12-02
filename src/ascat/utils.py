@@ -31,7 +31,7 @@ def hstack(arrays):
 
     numpy.hstack drops the mask of masked arrays and numpy.ma.concatenate the
     fill values, so masked arrays are concatenated with numpy.ma.concatenate
-    and get the fill values of the first array.
+    and get the fill values of the first masked array.
 
     Parameters
     ----------
@@ -43,10 +43,11 @@ def hstack(arrays):
     array : numpy.ndarray or numpy.ma.MaskedArray
         Concatenated array.
     """
-    if not isinstance(arrays[0], np.ma.MaskedArray):
+    if not any(isinstance(a, np.ma.MaskedArray) for a in arrays):
         return np.hstack(arrays)
     out = np.ma.concatenate(arrays)
-    out.fill_value = arrays[0].fill_value
+    out.fill_value = next(
+        a for a in arrays if isinstance(a, np.ma.MaskedArray)).fill_value
     return out
 
 
