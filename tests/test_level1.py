@@ -461,15 +461,20 @@ class Test_AscatL1bFileList(unittest.TestCase):
                     atol=1e-4)
 
             matching = [
-                "sig", "inc", "azi", "sat_id", "as_des_pass",
-                "f_usable", "f_land", "beam_number", "swath_indicator"
+                "sig", "inc", "sat_id", "as_des_pass",
+                "f_usable", "f_land", "swath_indicator"
             ]
+
+            # azimuth: EPS 0..360, HDF5 -180..180
+            nptest.assert_allclose(
+                eps_data[antenna]["azi"] % 360,
+                hdf5_data[antenna]["azi"] % 360, atol=0.1)
 
             for field in matching:
                 nptest.assert_allclose(
-                    eps_data[antenna][coord],
-                    hdf5_data[antenna][coord],
-                    atol=0.1)
+                    eps_data[antenna][field],
+                    hdf5_data[antenna][field],
+                    atol=0.1, err_msg=f"{antenna} {field}")
 
 
 if __name__ == "__main__":

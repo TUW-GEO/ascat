@@ -246,9 +246,9 @@ def conv_hdf5l1b_generic(data, metadata):
     data["as_des_pass"] = (
         data["sat_track_azi"] < 270).astype(np.uint8)
 
-    flags = {"flagfield_rf1": np.tile(data["flagfield_rf1"], 192),
-             "flagfield_rf2": np.tile(data["flagfield_rf2"], 192),
-             "flagfield_pl": np.tile(data["flagfield_pl"], 192),
+    flags = {"flagfield_rf1": np.repeat(data["flagfield_rf1"], 192),
+             "flagfield_rf2": np.repeat(data["flagfield_rf2"], 192),
+             "flagfield_pl": np.repeat(data["flagfield_pl"], 192),
              "flagfield_gen1": data["flagfield_gen1"].flatten(),
              "flagfield_gen2": data["flagfield_gen2"].flatten()}
 
