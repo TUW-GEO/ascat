@@ -307,6 +307,17 @@ class Test_AscatL1bFileList(unittest.TestCase):
         path = root_path / "hdf5"
         self.hdf5_szf = AscatL1bHdf5FileList(path, sat, product)
 
+    def test_search_period_default_date_format(self):
+        """
+        The file lists know the date format of their file names.
+        """
+        dt_start, dt_end = datetime(2010, 6, 9), datetime(2010, 6, 10)
+        for fl in (self.bufr_szr, self.nc_szr, self.eps_szr):
+            assert len(fl.search_period(dt_start, dt_end)) == 1, fl
+        dt_start, dt_end = datetime(2018, 6, 11), datetime(2018, 6, 12)
+        for fl in (self.eps_szf, self.hdf5_szf):
+            assert len(fl.search_period(dt_start, dt_end)) == 1, fl
+
     def test_nc_sat_wildcard(self):
         """
         sat="?" matches any Metop satellite.

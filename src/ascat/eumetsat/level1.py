@@ -58,6 +58,8 @@ class AscatL1bBufrFileList(ChronFiles):
     Class reading ASCAT L1b BUFR files.
     """
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat, product, filename_template=None):
         """
         Initialize.
@@ -121,6 +123,8 @@ class AscatL1bNcFileList(ChronFiles):
     Class reading ASCAT L1b NetCDF files.
     """
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat, product, filename_template=None):
         """
         Initialize.
@@ -183,6 +187,8 @@ class AscatL1bEpsFileList(ChronFiles):
     Class reading ASCAT L1b Eps files.
     """
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat, product, filename_template=None):
         """
         Initialize.
@@ -244,6 +250,8 @@ class AscatL1bHdf5FileList(ChronFiles):
     """
     Class reading ASCAT L1b HDF5 files.
     """
+
+    date_field_fmt = "%Y%m%d%H%M%S"
 
     def __init__(self, path, sat, product, filename_template=None):
         """

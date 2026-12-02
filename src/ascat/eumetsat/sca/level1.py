@@ -708,6 +708,8 @@ class ScaL1bFileList(ChronFiles):
                   "_C_EUMT_{placeholder1}_G_O_{date}_{placeholder2}"
                   "_O_N___.nc")
 
+    date_field_fmt = "%Y%m%d%H%M%S"
+
     def __init__(self, path, sat="SGB1", product="szf", filename_template=None):
         """
         Initialize.

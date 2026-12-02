@@ -382,14 +382,17 @@ class TestScaL1bFileList:
         for s in starts:
             write_szf(tmp_path / _name("SZF", s), s)
         fl = ScaL1bFileList(tmp_path, sat="SGB1", product="szf")
-        kw = {"date_field_fmt": "%Y%m%d%H%M%S"}
-        found = fl.search_period(datetime(2026, 1, 2), datetime(2026, 1, 3), **kw)
+        # the date field format of the file names is the default
+        found = fl.search_period(datetime(2026, 1, 2), datetime(2026, 1, 3))
         assert len(found) == 3
+        kw = {"date_field_fmt": "%Y%m%d%H%M%S"}
+        assert fl.search_period(datetime(2026, 1, 2), datetime(2026, 1, 3),
+                                **kw) == found
 
         data, metadata = fl.read_period(
             datetime(2026, 1, 2, 3, 5, 0), datetime(2026, 1, 2, 3, 6, 0),
             dt_delta=timedelta(hours=1), dt_buffer=timedelta(hours=1),
-            end_inclusive=False, **kw)
+            end_inclusive=False)
         assert data["lf-vv"].shape[0] > 0
         assert data["lf-vv"]["time"].min() >= np.datetime64("2026-01-02T03:05:00")
 
