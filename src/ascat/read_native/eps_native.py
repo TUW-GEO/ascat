@@ -519,8 +519,11 @@ class EPSProduct:
                 self.dummy_mdr = np.fromfile(
                     self.fid, dtype=self.mdr_template, count=record_count)
             else:
-                self.mdr = np.fromfile(
+                mdr = np.fromfile(
                     self.fid, dtype=self.mdr_template, count=record_count)
+                # files with dummy MDRs mid-way hold several MDR sections;
+                # keep them all instead of letting the last flush overwrite
+                self.mdr = mdr if self.mdr is None else hstack((self.mdr, mdr))
                 self.mdr_counter = record_count
         else:
             raise RuntimeError("Record class not found.")
@@ -1603,7 +1606,7 @@ def read_szf_fmv_12(eps_file):
     data = {}
     metadata = {}
 
-    n_lines = eps_file.mdr_counter
+    n_lines = len(eps_file.mdr)
     n_node_per_line = eps_file.mdr["LONGITUDE_FULL"].shape[1]
     idx_nodes = np.arange(n_lines).repeat(n_node_per_line)
 
@@ -1918,7 +1921,7 @@ def read_szf_fmv_13(eps_file):
     data = {}
     metadata = {}
 
-    n_lines = eps_file.mdr_counter
+    n_lines = len(eps_file.mdr)
     n_node_per_line = eps_file.mdr["LONGITUDE_FULL"].shape[1]
     idx_nodes = np.arange(n_lines).repeat(n_node_per_line)
 

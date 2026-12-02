@@ -670,9 +670,9 @@ _GENERIC = {
 # f_usable_user: dtype and fill value of the ascat flag functions; format 11
 # is not read by read_eps_l1b and takes the format 12 values
 _USER = {11: ("u1", 63), 12: ("u1", 63), 13: ("i1", 63)}
-# flagfield: format 13 keeps the file's byte order, formats 11 and 12 are built
-# in native byte order
-_FLAGFIELD = {11: "<u4", 12: "<u4", 13: ">u4"}
+# flagfield: native byte order, as the generic output of read_eps_l1b delivers
+# it for all format versions
+_FLAGFIELD = {11: "<u4", 12: "<u4", 13: "<u4"}
 _HAS_F_LAND = (11, 12)
 
 

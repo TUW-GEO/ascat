@@ -2,6 +2,18 @@
 Changelog
 =========
 
+Unreleased
+==========
+
+- Fix ``read_eps`` dropping all MDRs before a dummy MDR (data gap) in the
+  file: the last MDR section overwrote the earlier ones instead of
+  concatenating with them.
+- Derive the line count of the generic SZF readers from the number of MDRs
+  read, not the count of the last MDR section, so files with dummy MDRs
+  mid-way convert instead of failing.
+- Deliver the flagfield of the generic SZF output in native byte order for
+  format 13 as well, matching ``read_eps_l1b``.
+
 Version 3.0.0
 =============
 
