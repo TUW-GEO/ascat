@@ -12,6 +12,7 @@ read_eps_l1b does not read, is tested against the MDRs decoded with the XML
 template (read_eps) if ASCAT_SZF_FMV11_FILE is set to a .nat file.
 """
 
+import gzip
 import os
 import sys
 import zipfile
@@ -113,6 +114,30 @@ def test_zip_equals_nat(tmp_path):
     ma.pop("filename")
     mb.pop("filename")
     assert_same_metadata(ma, mb)
+
+
+def test_compressed_file_inflated_once(tmp_path, monkeypatch):
+    from ascat.read_native import eps_records
+
+    z = tmp_path / (FMV12.stem + ".zip")
+    with zipfile.ZipFile(z, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(FMV12, FMV12.name)
+    gz = tmp_path / (FMV12.name + ".gz")
+    gz.write_bytes(gzip.compress(FMV12.read_bytes()))
+    calls = []
+
+    class ZipInflater(eps_records.ZipInflater):
+        def __init__(self, *args, **kwargs):
+            calls.append("ZipInflater")
+            super().__init__(*args, **kwargs)
+
+    load_bytes = eps_records.load_bytes
+    monkeypatch.setattr(eps_records, "ZipInflater", ZipInflater)
+    monkeypatch.setattr(eps_records, "load_bytes",
+                        lambda p: calls.append("load_bytes") or load_bytes(p))
+    read_eps_l1b_szf(z)
+    read_eps_l1b_szf(gz)
+    assert calls == ["ZipInflater", "load_bytes"]
 
 
 def test_per_line_reader(path, tmp_path):

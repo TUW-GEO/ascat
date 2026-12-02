@@ -576,15 +576,23 @@ def read_szf(path, fields=DEFAULT_FIELDS, ignore_noise_ool=False, threads=8):
         NaN for fill and out-of-range values of float fields.
     """
     path = Path(path)
-    fields = tuple(fields)
-    if path.suffix == ".zip":
-        inflater = eps.ZipInflater(path)
-        res = _read_pipelined(inflater, path, fields, ignore_noise_ool, threads)
+    return _read_szf(path, _open(path), tuple(fields), ignore_noise_ool, threads)
+
+
+def _open(path):
+    """ZipInflater of a .zip file, else the content (see eps.load_bytes)."""
+    return eps.ZipInflater(path) if path.suffix == ".zip" else eps.load_bytes(path)
+
+
+def _read_szf(path, src, fields, ignore_noise_ool, threads):
+    """read_szf of a file opened with _open."""
+    if isinstance(src, eps.ZipInflater):
+        res = _read_pipelined(src, path, fields, ignore_noise_ool, threads)
         if res is not None:
             return res
-        buf = inflater.result()  # fallback: whole buffer
+        buf = src.result()  # fallback: whole buffer
     else:
-        buf = eps.load_bytes(path)
+        buf = src
     mphr = eps.parse_mphr(buf)
     major, layout, size = _format(mphr, path)
     offs = eps.mdr_offsets(buf, size)
@@ -766,7 +774,8 @@ def read_eps_l1b_szf(filename, generic=True, to_xarray=False, flag_kwargs=None,
     supported = generic and (flag_kwargs is None
                              or set(flag_kwargs) <= {"ignore_noise_ool"})
     if supported:
-        mphr = _peek_mphr(path)
+        src = _open(path)
+        mphr = _peek_mphr(src)
         supported = (mphr.get("PRODUCT_TYPE") == "SZF"
                      and int(mphr.get("FORMAT_MAJOR_VERSION", -1)) in LAYOUTS)
     if not supported:
@@ -782,23 +791,20 @@ def read_eps_l1b_szf(filename, generic=True, to_xarray=False, flag_kwargs=None,
     if user:
         fields.append("f_usable_user")
     noise = bool(flag_kwargs.get("ignore_noise_ool", False)) if user else False
-    szf = read_szf(path, tuple(fields), ignore_noise_ool=noise, threads=threads)
+    szf = _read_szf(path, src, tuple(fields), noise, threads)
     meta = szf.metadata
     if return_ptype:
         meta["product_type"] = "SZF"
     return _to_generic(szf, major, user, to_xarray), meta
 
 
-def _peek_mphr(path):
-    """MPHR of a .nat, .zip or .gz file (reads only the first record)."""
-    if path.suffix == ".zip":
-        inflater = eps.ZipInflater(path)
-        inflater.wait(eps.GRH_SIZE)
-        inflater.wait(eps.record_size(inflater.buf, 0))
-        mphr = eps.parse_mphr(inflater.buf)
-        inflater.result()
-        return mphr
-    return eps.parse_mphr(eps.load_bytes(path))
+def _peek_mphr(src):
+    """MPHR of a file opened with _open (waits only for the first record)."""
+    if isinstance(src, eps.ZipInflater):
+        src.wait(eps.GRH_SIZE)
+        src.wait(eps.record_size(src.buf, 0))
+        return eps.parse_mphr(src.buf)
+    return eps.parse_mphr(src)
 
 
 class AscatL1bEpsSzfFileFast(AscatL1bEpsFile):
