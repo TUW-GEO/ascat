@@ -137,7 +137,7 @@ class AscatL1bNcFileList(ChronFiles):
             Filename template (default:
             "W_XX-EUMETSAT-Darmstadt,SURFACE+SATELLITE,METOP{sat}+ASCAT_C_EUMP_{date}_*_eps_o_{product}_l1.nc")
         """
-        self.sat = Spacecraft(sat).sat_name
+        self.sat = "?" if sat == "?" else Spacecraft(sat).sat_name
 
         lut = {"szr": "125", "szo": "250"}
         self.product = lut[product]

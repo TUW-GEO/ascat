@@ -127,7 +127,7 @@ class AscatL2NcFileList(ChronFiles):
             Filename template (default:
             "M0{sat}-ASCA-ASC{product}1B0200-NA-9.1-{date}.000000000Z-{placeholder1}-{placeholder2}.bfr")
         """
-        self.sat = Spacecraft(sat).sat_name
+        self.sat = "?" if sat == "?" else Spacecraft(sat).sat_name
 
         lut = {"smr": "125", "smo": "250"}
         self.product = lut[product]

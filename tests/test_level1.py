@@ -307,6 +307,16 @@ class Test_AscatL1bFileList(unittest.TestCase):
         path = root_path / "hdf5"
         self.hdf5_szf = AscatL1bHdf5FileList(path, sat, product)
 
+    def test_nc_sat_wildcard(self):
+        """
+        sat="?" matches any Metop satellite.
+        """
+        dt = datetime(2010, 6, 9, 1, 39, 0)
+        nc_any = AscatL1bNcFileList(self.nc_szr.root_path, "?", "szr")
+        a, _ = self.nc_szr.read(dt)
+        b, _ = nc_any.read(dt)
+        nptest.assert_array_equal(a["lat"], b["lat"])
+
     def test_szr_read_date(self):
         """
         Test read date for SZR formats.
