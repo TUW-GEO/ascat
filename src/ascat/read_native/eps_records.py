@@ -18,7 +18,7 @@ used by :mod:`ascat.read_native.eps_szf_fast`.
 
 Zip members are inflated in a background thread (:class:`ZipInflater`), so a
 reader can convert the first records while the rest is still inflated. zlib-ng
-is used if installed (``pip install ascat[fast]``), otherwise zlib; both release
+is used if installed (``pip install "ascat[fast]"``), otherwise zlib; both release
 the GIL while inflating.
 """
 

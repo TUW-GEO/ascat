@@ -40,21 +40,21 @@ Reading H SAF GRIB products requires `pygrib`, which is available through the
 optional `grib` extra (Linux/OS X only):
 
 > ```bash
-> pip install ascat[grib]
+> pip install "ascat[grib]"
 > ```
 
 The fast reader of ASCAT EPS Native SZF files inflates zip archives about 1.3
 times faster with `zlib-ng`, available through the optional `fast` extra:
 
 > ```bash
-> pip install ascat[fast]
+> pip install "ascat[fast]"
 > ```
 
 Plotting requires `matplotlib` and `eomaps`. They are not installed with the
 package; they are in the optional `plot` extra:
 
 > ```bash
-> pip install ascat[plot]
+> pip install "ascat[plot]"
 > ```
 
 ## Supported datasets ##
