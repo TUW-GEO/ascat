@@ -2,8 +2,8 @@
 Changelog
 =========
 
-Unreleased
-==========
+Version 3.1.0
+=============
 
 - Fix ``read_eps`` dropping all MDRs before a dummy MDR (data gap) in the
   file: the last MDR section overwrote the earlier ones instead of
