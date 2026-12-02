@@ -36,6 +36,15 @@ Version 3.0.0
   ``AscatL1bEpsFileList.read_period()``), which raised ``UnboundLocalError``.
   ``PRODUCT_TYPE`` is upper case in the MPHR but was compared against a lower
   case literal, so SZF data always took an unreachable branch.
+- Keep the masks and fill values when the masked arrays of several files are
+  merged (EPS Native, HDF5 and SCA SZF beams). ``np.hstack`` dropped the
+  masks, so fill values were returned as valid data.
+- Default ``date_field_fmt`` of ``search_period()`` and ``read_period()`` to
+  the date format of the file names in the EUMETSAT file lists
+  ("%Y%m%d%H%M%S"), which raised "unconverted data remains" unless the format
+  was passed. ``ChronFiles.date_field_fmt`` holds the default of a file list.
+- Read zipped and gzipped ASCAT Level 1b HDF5 files, which were passed to
+  h5py as they were.
 - Fix reading ASCAT Level 1b EPS Native SZF files with ``generic=False``,
   which raised ``AttributeError`` because a fill value was read from every
   field although only the generic conversion produces masked arrays.
@@ -115,13 +124,18 @@ Version 3.0.0
   part of it. ``SwathGridFiles.swath_search()`` and ``.read()`` take a
   ``dt_buffer`` argument for this, as the file lists already did. Swath files
   are named after their start time, so a file overlapping the beginning of the
-  period was missed.
+  period was missed. ``stack_to_cell_files()`` still selects the files by
+  their start time without a buffer, so consecutive runs do not stack a file
+  twice.
 - Close the swath file opened to check whether it intersects the area of
   interest, which was read twice and left open once.
 - Fix the generic format of the ASCAT Level 1b HDF5 SZF products, which held a
   field "beam_number" that was never written. The beam number is left out of
   the generic format, as it is for the EPS Native products, where the dataset
   the beam belongs to already says which one it is.
+- Fix ``f_usable`` of the ASCAT Level 1b HDF5 SZF products, which was
+  computed from the per-line flags of other lines (``np.tile`` instead of
+  ``np.repeat``).
 - Add a test reading every product in all combinations of the generic and the
   xarray format.
 - Read only the polarizations of interest from an EPS-SG SCA Level 1b SZF
